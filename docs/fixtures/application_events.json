@@ -1,0 +1,7 @@
+{
+  "applicationId": "app-demo-001",
+  "events": [
+    {"eventId": "evt-1", "stage": "Submitted", "note": "Submitted by student after review.", "timestamp": "2026-11-20T10:00:00Z"},
+    {"eventId": "evt-2", "stage": "Rejected", "note": "Institute scrutiny flagged name mismatch.", "timestamp": "2026-11-27T05:00:00Z"}
+  ]
+}

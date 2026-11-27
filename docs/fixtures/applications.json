@@ -1,0 +1,24 @@
+{
+  "items": [
+    {
+      "applicationId": "app-demo-001",
+      "schemeId": "mahadbt_obc_post_matric",
+      "schemeName": "Post-Matric Scholarship to OBC Students - MahaDBT",
+      "portalId": "mahadbt",
+      "stage": "Rejected",
+      "rawRemark": "Applicant name in Marksheet (R. Kumar) mismatches Income Certificate (Rajesh Kumar).",
+      "plainReason": {
+        "en": "Your marksheet shows 'R. Kumar' while your income certificate shows 'Rajesh Kumar'.",
+        "hi": "आपकी मार्कशीट में नाम 'R. Kumar' है जबकि आय प्रमाण पत्र में 'Rajesh Kumar' है।",
+        "mr": "तुमच्या गुणपत्रिकेत नाव 'R. Kumar' आहे तर उत्पन्न दाखल्यावर 'Rajesh Kumar' आहे."
+      },
+      "fixSteps": [
+        "Align the name spelling across marksheet, income certificate, and Aadhaar.",
+        "Re-upload the corrected proof and resubmit."
+      ],
+      "officialUrl": "https://mahadbt.maharashtra.gov.in/",
+      "updatedAt": "2026-11-27T05:00:00Z"
+    }
+  ],
+  "nextToken": null
+}

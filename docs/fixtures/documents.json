@@ -1,0 +1,30 @@
+{
+  "items": [
+    {
+      "docId": "doc-marksheet-001",
+      "docType": "marksheet_12",
+      "status": "confirmed",
+      "extractedFields": {
+        "full_name": "R. Kumar",
+        "father_name": "Suresh Kumar",
+        "date_of_birth": "2004-06-15",
+        "percentage": 84.5
+      },
+      "updatedAt": "2026-11-27T04:32:00Z"
+    },
+    {
+      "docId": "doc-income-001",
+      "docType": "income_cert",
+      "status": "confirmed",
+      "extractedFields": {
+        "full_name": "Rajesh Kumar",
+        "father_name": "Suresh Kumar",
+        "annual_family_income_inr": 140000,
+        "issue_date": "2026-06-10",
+        "valid_until": "2027-03-31"
+      },
+      "updatedAt": "2026-11-27T04:33:00Z"
+    }
+  ],
+  "nextToken": null
+}

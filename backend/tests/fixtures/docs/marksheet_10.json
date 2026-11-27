@@ -1,0 +1,14 @@
+{
+  "docType": "marksheet_10",
+  "syntheticText": "Maharashtra State Board\nStudent Name: Rajesh Suresh Kumar\nFather Name: Suresh Kumar\nMother Name: Sunita Kumar\nDOB: 2004-06-15\nIssuer: MSBSHSE Pune\nIssue Date: 2020-07-29\nPercentage: 88.4%\nLanguage: English",
+  "expected": {
+    "name": "Rajesh Suresh Kumar",
+    "father_name": "Suresh Kumar",
+    "mother_name": "Sunita Kumar",
+    "date_of_birth": "2004-06-15",
+    "issuer": "MSBSHSE Pune",
+    "issue_date": "2020-07-29",
+    "percentage": 88.4,
+    "language": "English"
+  }
+}

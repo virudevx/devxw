@@ -1,0 +1,14 @@
+{
+  "docType": "caste_cert",
+  "syntheticText": "Sub-Divisional Officer Certificate\nApplicant Name: Rajesh Kumar\nFather Name: Suresh Kumar\nCategory: OBC\nIssuer: SDO Pune\nIssue Date: 2021-08-14\nCertificate No: MH-OBC-2021-4412\nLanguage: English",
+  "expected": {
+    "name": "Rajesh Kumar",
+    "father_name": "Suresh Kumar",
+    "category": "OBC",
+    "issuer": "SDO Pune",
+    "issue_date": "2021-08-14",
+    "validity": null,
+    "certificate_number": "MH-OBC-2021-4412",
+    "language": "English"
+  }
+}

@@ -1,0 +1,665 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Yojana Saathi - AWS Campus to Cloud Hackathon Infrastructure.
+  Phase 1 Core: Cognito Auth, Throttled HTTP API with JWT Authorizer,
+  DynamoDB Tables (PAY_PER_REQUEST + TTL), KMS-Encrypted S3 Vault, SSM Params, Ops & Core Identity/Consent APIs.
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, prod]
+  ConsentCurrentVersion:
+    Type: String
+    Default: '2026.1'
+    Description: Active DPDP consent notice version
+  DocumentRetentionDays:
+    Type: Number
+    Default: 365
+    Description: Default retention in days for non-Aadhaar documents in S3 and DynamoDB TTL
+  EventRetentionDays:
+    Type: Number
+    Default: 90
+    Description: Retention in days for audit/application events in DynamoDB TTL
+  AlertEmail:
+    Type: String
+    Default: ''
+    Description: Optional email for AWS Budgets monthly cost alert
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, '']]
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 20
+    MemorySize: 256
+    Architectures:
+      - x86_64
+    Tracing: Active
+    Environment:
+      Variables:
+        ENVIRONMENT: !Ref EnvironmentName
+        USERS_TABLE: !Ref UsersTable
+        DOCUMENTS_TABLE: !Ref DocumentsTable
+        SCHEMES_TABLE: !Ref SchemesTable
+        APPLICATIONS_TABLE: !Ref ApplicationsTable
+        KNOWLEDGE_BASE_TABLE: !Ref KnowledgeBaseTable
+        EVENTS_TABLE: !Ref EventsTable
+        VAULT_BUCKET: !Ref VaultBucket
+        VAULT_KMS_KEY_ID: !Ref VaultKmsKey
+        CONSENT_CURRENT_VERSION: !Ref ConsentCurrentVersion
+        DOCUMENT_RETENTION_DAYS: !Ref DocumentRetentionDays
+        EVENT_RETENTION_DAYS: !Ref EventRetentionDays
+        USER_POOL_ID: !Ref StudentUserPool
+
+Resources:
+  # ===========================================================================
+  # 1. Encryption & Private S3 Document Vault (Non-Aadhaar documents only)
+  # ===========================================================================
+  VaultKmsKey:
+    Type: AWS::KMS::Key
+    Properties:
+      Description: !Sub 'Yojana Saathi S3 Vault KMS Key (${EnvironmentName})'
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: EnableRootAccountAccess
+            Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:aws:iam::${AWS::AccountId}:root'
+            Action: 'kms:*'
+            Resource: '*'
+
+  VaultKmsAlias:
+    Type: AWS::KMS::Alias
+    Properties:
+      AliasName: !Sub 'alias/yojana-saathi-vault-${EnvironmentName}'
+      TargetKeyId: !Ref VaultKmsKey
+
+  VaultBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub 'yojana-saathi-vault-${EnvironmentName}-${AWS::AccountId}'
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID: !GetAtt VaultKmsKey.Arn
+            BucketKeyEnabled: true
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Suspended
+      LifecycleConfiguration:
+        Rules:
+          - Id: AbortIncompleteUploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 7
+          - Id: ExpireTemporaryStaging
+            Status: Enabled
+            Prefix: tmp/
+            ExpirationInDays: 1
+          - Id: ExpireUserVaultObjects
+            Status: Enabled
+            Prefix: users/
+            ExpirationInDays: !Ref DocumentRetentionDays
+
+  VaultBucketTlsOnlyPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref VaultBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt VaultBucket.Arn
+              - !Sub '${VaultBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: false
+
+  # ===========================================================================
+  # 2. DynamoDB Tables (PAY_PER_REQUEST, TTL on Documents and Events)
+  # ===========================================================================
+  UsersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'YojanaSaathi-Users-${EnvironmentName}'
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      AttributeDefinitions:
+        - AttributeName: user_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: user_id
+          KeyType: HASH
+
+  DocumentsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'YojanaSaathi-Documents-${EnvironmentName}'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: user_id
+          AttributeType: S
+        - AttributeName: doc_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: user_id
+          KeyType: HASH
+        - AttributeName: doc_id
+          KeyType: RANGE
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+
+  SchemesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'YojanaSaathi-Schemes-${EnvironmentName}'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: scheme_id
+          AttributeType: S
+        - AttributeName: portal_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: scheme_id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: PortalIndex
+          KeySchema:
+            - AttributeName: portal_id
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  ApplicationsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'YojanaSaathi-Applications-${EnvironmentName}'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: user_id
+          AttributeType: S
+        - AttributeName: application_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: user_id
+          KeyType: HASH
+        - AttributeName: application_id
+          KeyType: RANGE
+
+  KnowledgeBaseTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'YojanaSaathi-KnowledgeBase-${EnvironmentName}'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: kb_id
+          AttributeType: S
+        - AttributeName: portal_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: kb_id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: PortalIndex
+          KeySchema:
+            - AttributeName: portal_id
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  EventsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub 'YojanaSaathi-Events-${EnvironmentName}'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: user_id
+          AttributeType: S
+        - AttributeName: event_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: user_id
+          KeyType: HASH
+        - AttributeName: event_id
+          KeyType: RANGE
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+
+  # ===========================================================================
+  # 3. Cognito Authentication (PWA + Chrome Extension)
+  # ===========================================================================
+  StudentUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub 'YojanaSaathi-Users-${EnvironmentName}'
+      UsernameAttributes:
+        - email
+      AutoVerifiedAttributes:
+        - email
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireUppercase: true
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+      Schema:
+        - Name: email
+          Required: true
+          Mutable: true
+        - Name: name
+          Required: false
+          Mutable: true
+
+  StudentUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub 'YojanaSaathi-WebExtClient-${EnvironmentName}'
+      UserPoolId: !Ref StudentUserPool
+      GenerateSecret: false
+      PreventUserExistenceErrors: ENABLED
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+        - ALLOW_USER_PASSWORD_AUTH
+      AccessTokenValidity: 1
+      IdTokenValidity: 1
+      RefreshTokenValidity: 30
+      TokenValidityUnits:
+        AccessToken: hours
+        IdToken: hours
+        RefreshToken: days
+
+  # ===========================================================================
+  # 4. API Gateway HTTP API with JWT Authorizer & Throttling
+  # ===========================================================================
+  HttpApiAccessLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/apigateway/yojana-saathi-${EnvironmentName}'
+      RetentionInDays: 14
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: !Ref EnvironmentName
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 50
+        ThrottlingRateLimit: 25
+      AccessLogSettings:
+        DestinationArn: !GetAtt HttpApiAccessLogs.Arn
+        Format: '{"requestId":"$context.requestId","routeKey":"$context.routeKey","status":"$context.status","latencyMs":"$context.responseLatency"}'
+      CorsConfiguration:
+        AllowOrigins:
+          - '*'
+        AllowHeaders:
+          - Authorization
+          - Content-Type
+          - X-Language
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - PATCH
+          - DELETE
+          - OPTIONS
+      Auth:
+        DefaultAuthorizer: CognitoJwtAuthorizer
+        Authorizers:
+          CognitoJwtAuthorizer:
+            JwtConfiguration:
+              issuer: !Sub 'https://cognito-idp.${AWS::Region}.amazonaws.com/${StudentUserPool}'
+              audience:
+                - !Ref StudentUserPoolClient
+            IdentitySource: '$request.header.Authorization'
+
+  # ===========================================================================
+  # 5. Lambda Functions (Phase 1: Profile, Consent, Hard Delete /me)
+  # ===========================================================================
+  IdentityAccountFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/yojana-saathi-identity-${EnvironmentName}'
+      RetentionInDays: 14
+
+  IdentityAccountFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yojana-saathi-identity-${EnvironmentName}'
+      CodeUri: ../backend/src/
+      Handler: handlers.identity.lambda_handler
+      LoggingConfig:
+        LogGroup: !Ref IdentityAccountFunctionLogGroup
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UsersTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DocumentsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ApplicationsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref EventsTable
+        - S3CrudPolicy:
+            BucketName: !Ref VaultBucket
+        - KMSDecryptPolicy:
+            KeyId: !Ref VaultKmsKey
+        - Statement:
+            - Effect: Allow
+              Action:
+                - cognito-idp:AdminDeleteUser
+              Resource: !GetAtt StudentUserPool.Arn
+      Events:
+        GetProfile:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /profile
+            Method: GET
+        PutProfile:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /profile
+            Method: PUT
+        PostConsent:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /consent
+            Method: POST
+        DeleteMe:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /me
+            Method: DELETE
+
+  # ===========================================================================
+  # 5b. Step B2: Document Vault API & S3 Extraction Worker
+  # ===========================================================================
+  DocumentsApiFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/yojana-saathi-documents-api-${EnvironmentName}'
+      RetentionInDays: 14
+
+  DocumentsApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yojana-saathi-documents-api-${EnvironmentName}'
+      CodeUri: ../backend/src/
+      Handler: handlers.documents.lambda_handler
+      LoggingConfig:
+        LogGroup: !Ref DocumentsApiFunctionLogGroup
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DocumentsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref UsersTable
+        - S3CrudPolicy:
+            BucketName: !Ref VaultBucket
+        - KMSDecryptPolicy:
+            KeyId: !Ref VaultKmsKey
+        - Statement:
+            - Effect: Allow
+              Action:
+                - kms:GenerateDataKey
+              Resource: !GetAtt VaultKmsKey.Arn
+      Events:
+        CreateUploadUrl:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /documents/upload-url
+            Method: POST
+        ListDocuments:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /documents
+            Method: GET
+        ConfirmDocument:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /documents/{id}/confirm
+            Method: POST
+        GetMismatch:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /mismatch
+            Method: GET
+
+  DocumentExtractWorkerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/yojana-saathi-doc-extract-${EnvironmentName}'
+      RetentionInDays: 14
+
+  DocumentExtractWorkerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'yojana-saathi-doc-extract-${EnvironmentName}'
+      CodeUri: ../backend/src/
+      Handler: handlers.s3_extract.lambda_handler
+      Timeout: 60
+      MemorySize: 512
+      LoggingConfig:
+        LogGroup: !Ref DocumentExtractWorkerLogGroup
+      Environment:
+        Variables:
+          BEDROCK_MODEL_ID: anthropic.claude-3-5-sonnet-20241022-v2:0
+          DAILY_EXTRACTION_LIMIT: '20'
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DocumentsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref EventsTable
+        - S3CrudPolicy:
+            BucketName: !Sub 'yojana-saathi-vault-${EnvironmentName}-${AWS::AccountId}'
+        - KMSDecryptPolicy:
+            KeyId: !Ref VaultKmsKey
+        - Statement:
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+                - textract:DetectDocumentText
+              Resource: '*'
+      Events:
+        VaultObjectCreated:
+          Type: S3
+          Properties:
+            Bucket: !Ref VaultBucket
+            Events: s3:ObjectCreated:*
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: prefix
+                    Value: users/
+
+  # ===========================================================================
+  # 6. SSM Parameter Store (Non-secret config for Frontend, Extension & Ops)
+  # ===========================================================================
+  ParamApiUrl:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub '/yojana-saathi/${EnvironmentName}/api-url'
+      Type: String
+      Value: !Sub 'https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/${EnvironmentName}'
+
+  ParamUserPoolId:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub '/yojana-saathi/${EnvironmentName}/cognito-user-pool-id'
+      Type: String
+      Value: !Ref StudentUserPool
+
+  ParamUserPoolClientId:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub '/yojana-saathi/${EnvironmentName}/cognito-client-id'
+      Type: String
+      Value: !Ref StudentUserPoolClient
+
+  ParamVaultBucket:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub '/yojana-saathi/${EnvironmentName}/vault-bucket-name'
+      Type: String
+      Value: !Ref VaultBucket
+
+  ParamConsentVersion:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub '/yojana-saathi/${EnvironmentName}/consent-current-version'
+      Type: String
+      Value: !Ref ConsentCurrentVersion
+
+  # ===========================================================================
+  # 7. Frontend Hosting (S3 + CloudFront HTTPS via OAC)
+  # ===========================================================================
+  FrontendBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub 'yojana-saathi-web-${EnvironmentName}-${AWS::AccountId}'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  FrontendOAC:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub 'YojanaSaathi-WebOAC-${EnvironmentName}'
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  FrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref FrontendBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowCloudFrontServicePrincipalReadOnly
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub '${FrontendBucket.Arn}/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${FrontendDistribution}'
+
+  FrontendDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        DefaultRootObject: index.html
+        PriceClass: PriceClass_200
+        Origins:
+          - Id: FrontendS3Origin
+            DomainName: !GetAtt FrontendBucket.RegionalDomainName
+            OriginAccessControlId: !Ref FrontendOAC
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+        DefaultCacheBehavior:
+          TargetOriginId: FrontendS3Origin
+          ViewerProtocolPolicy: redirect-to-https
+          Compress: true
+          AllowedMethods: [GET, HEAD, OPTIONS]
+          CachedMethods: [GET, HEAD]
+          ForwardedValues:
+            QueryString: false
+        CustomErrorResponses:
+          - ErrorCode: 403
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+          - ErrorCode: 404
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+
+  ParamFrontendUrl:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub '/yojana-saathi/${EnvironmentName}/frontend-url'
+      Type: String
+      Value: !Sub 'https://${FrontendDistribution.DomainName}'
+
+  # ===========================================================================
+  # 8. Cost Control (AWS Budgets Alert - enabled when AlertEmail is provided)
+  # ===========================================================================
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Condition: HasAlertEmail
+    Properties:
+      Budget:
+        BudgetName: !Sub 'YojanaSaathi-Monthly-${EnvironmentName}'
+        BudgetLimit:
+          Amount: 15
+          Unit: USD
+        TimeUnit: MONTHLY
+        BudgetType: COST
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+
+Outputs:
+  ApiUrl:
+    Description: HTTP API endpoint URL
+    Value: !Sub 'https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/${EnvironmentName}'
+  FrontendUrl:
+    Description: CloudFront HTTPS URL for Yojana Saathi PWA
+    Value: !Sub 'https://${FrontendDistribution.DomainName}'
+  FrontendBucketName:
+    Description: S3 bucket for frontend dist upload
+    Value: !Ref FrontendBucket
+  CloudFrontDistributionId:
+    Description: CloudFront Distribution ID for cache invalidation
+    Value: !Ref FrontendDistribution
+  UserPoolId:
+    Description: Cognito User Pool ID
+    Value: !Ref StudentUserPool
+  UserPoolClientId:
+    Description: Cognito App Client ID
+    Value: !Ref StudentUserPoolClient
+  VaultBucketName:
+    Description: Private KMS-encrypted S3 Vault bucket
+    Value: !Ref VaultBucket
+  UsersTableName:
+    Description: DynamoDB Users table name
+    Value: !Ref UsersTable
+  DocumentsTableName:
+    Description: DynamoDB Documents table name (TTL enabled)
+    Value: !Ref DocumentsTable
+  EventsTableName:
+    Description: DynamoDB Events table name (TTL enabled)
+    Value: !Ref EventsTable

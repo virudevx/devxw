@@ -1,0 +1,14 @@
+{
+  "docType": "marksheet_12",
+  "syntheticText": "HSC Examination Statement of Marks\nStudent Name: R. Kumar\nFather Name: Suresh Kumar\nIssuer: MSBSHSE Pune\nIssue Date: 2022-06-08\nPercentage: 84.5%\nLanguage: English",
+  "expected": {
+    "name": "R. Kumar",
+    "father_name": "Suresh Kumar",
+    "mother_name": null,
+    "date_of_birth": null,
+    "issuer": "MSBSHSE Pune",
+    "issue_date": "2022-06-08",
+    "percentage": 84.5,
+    "language": "English"
+  }
+}

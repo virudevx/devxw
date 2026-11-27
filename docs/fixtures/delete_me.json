@@ -1,0 +1,12 @@
+{
+  "deleted": true,
+  "user_id": "demo-student-001",
+  "summary": {
+    "users_deleted": 1,
+    "documents_deleted": 5,
+    "applications_deleted": 1,
+    "events_deleted": 3,
+    "s3_objects_deleted": 4,
+    "cognito_deleted": false
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "schemeId": "mahadbt_obc_post_matric",
+  "items": [
+    {"docType": "income_cert", "label": "Income Certificate", "status": "Have", "fixHint": null},
+    {"docType": "caste_cert", "label": "Caste Certificate", "status": "Missing", "fixHint": "Upload your caste certificate to the vault."},
+    {"docType": "marksheet_12", "label": "Class 12 Marksheet", "status": "Mismatch", "fixHint": "Resolve name mismatch ('R. Kumar' vs 'Rajesh Kumar')."}
+  ]
+}

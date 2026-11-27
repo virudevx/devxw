@@ -1,0 +1,21 @@
+{
+  "readyToApply": false,
+  "blockerCount": 1,
+  "warningCount": 0,
+  "findings": [
+    {
+      "id": "name-mismatch-marksheet-income",
+      "severity": "BLOCKER",
+      "field": "full_name",
+      "docA": "marksheet_12",
+      "valueA": "R. Kumar",
+      "docB": "income_cert",
+      "valueB": "Rajesh Kumar",
+      "plainExplanation": "Your Class 12 marksheet lists 'R. Kumar' while your Income Certificate lists 'Rajesh Kumar'. Scholarship portals can reject applications when initialed names do not match Aadhaar/Income records.",
+      "fixSteps": [
+        "Verify your full name on Aadhaar and Income Certificate.",
+        "Request a name-correction endorsement or Gazette affidavit if your marksheet uses initials only."
+      ]
+    }
+  ]
+}

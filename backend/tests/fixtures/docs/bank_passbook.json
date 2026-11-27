@@ -1,0 +1,12 @@
+{
+  "docType": "bank_passbook",
+  "syntheticText": "State Bank of India Passbook\nAccount Holder: Rajesh Kumar\nBank Name: State Bank of India\nIFSC Code: SBIN0000454\nAccount Last4: XXXX4321\nAadhaar Seeded: true\nLanguage: English",
+  "expected": {
+    "account_holder_name": "Rajesh Kumar",
+    "bank_name": "State Bank of India",
+    "ifsc_code": "SBIN0000454",
+    "account_last4": "4321",
+    "aadhaar_seeded": true,
+    "language": "English"
+  }
+}

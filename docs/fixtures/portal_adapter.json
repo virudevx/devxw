@@ -1,0 +1,17 @@
+{
+  "portalId": "mock-portal",
+  "domains": ["localhost", "127.0.0.1"],
+  "pages": [
+    {
+      "urlMatch": "/mock-portal",
+      "fields": [
+        {"selector": "#applicant_full_name", "label": "Applicant Full Name", "type": "text", "source": "profile.full_name"},
+        {"selector": "#father_full_name", "label": "Father Name", "type": "text", "source": "profile.father_name"}
+      ],
+      "uploads": [
+        {"slot": "#income_cert_upload", "docType": "income_cert"}
+      ],
+      "neverTouch": ["input[type='password']", "#mock_otp", "#mock_captcha", "button[type='submit']"]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "schemeId": "mahadbt_obc_post_matric",
+  "name": "Post-Matric Scholarship to OBC Students - MahaDBT",
+  "portalId": "mahadbt",
+  "level": "state",
+  "eligibilityStatus": "eligible",
+  "clauses": [
+    {"field": "domicile_state", "status": "pass", "reason": "Domicile state 'Maharashtra' matches scheme requirement."},
+    {"field": "category", "status": "pass", "reason": "Category 'OBC' matches scheme requirement."}
+  ],
+  "docsRequired": ["income_cert", "caste_cert", "domicile", "marksheet_12", "bank_passbook"],
+  "steps": [
+    "Complete Aadhaar authentication and NPCI bank seeding check.",
+    "Fix any name mismatches before submitting on MahaDBT.",
+    "Log in to MahaDBT yourself, review prefilled fields, and submit."
+  ],
+  "deadlineInfo": "Check official MahaDBT portal for active academic year window.",
+  "officialUrl": "https://mahadbt.maharashtra.gov.in/",
+  "applyUrl": "https://mahadbt.maharashtra.gov.in/Login/Login",
+  "sourceUrls": ["https://mahadbt.maharashtra.gov.in/"],
+  "lastVerified": null,
+  "verified": false
+}

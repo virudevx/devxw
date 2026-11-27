@@ -1,0 +1,10 @@
+{
+  "docType": "aadhaar_masked",
+  "syntheticText": "Government of India\nName: Rajesh Kumar\nDOB: 2004-06-15\nAadhaar No: 9999 8888 4321\nLanguage: English",
+  "expected": {
+    "name": "Rajesh Kumar",
+    "date_of_birth": "2004-06-15",
+    "last4_digits": "4321",
+    "language": "English"
+  }
+}

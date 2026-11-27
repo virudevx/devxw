@@ -1,0 +1,14 @@
+{
+  "docType": "income_cert",
+  "syntheticText": "तहसीलदार कार्यालय पुणे\nApplicant Name: Rajesh Kumar\nFather Name: Suresh Kumar\nIssuer: Tahsildar Pune\nIssue Date: 2026-06-10\nAnnual Income: Rs. 1,40,000\nValid Until: 2027-03-31\nCertificate No: MH-INC-2026-0091\nLanguage: Marathi",
+  "expected": {
+    "name": "Rajesh Kumar",
+    "father_name": "Suresh Kumar",
+    "issuer": "Tahsildar Pune",
+    "issue_date": "2026-06-10",
+    "amount": 140000,
+    "validity": "2027-03-31",
+    "certificate_number": "MH-INC-2026-0091",
+    "language": "Marathi"
+  }
+}

@@ -1,0 +1,851 @@
+openapi: 3.1.0
+info:
+  title: Yojana Saathi API
+  version: 1.0.0
+  description: >
+    API contract for Yojana Saathi (AWS Campus to Cloud Hackathon).
+    Covers student profile, DPDP-aligned versioned consent, ephemeral Aadhaar & document vault,
+    deterministic mismatch checks, data-driven scholarship eligibility, portal adapters,
+    application tracking, and curated official troubleshooting assistant.
+servers:
+  - url: https://api.yojanasaathi.example.in/dev
+    description: Deployed AWS HTTP API Gateway stage
+  - url: http://localhost:8000
+    description: Local dev server
+
+security:
+  - CognitoJwtAuth: []
+
+components:
+  securitySchemes:
+    CognitoJwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error, code]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+        requestId:
+          type: string
+
+    ConsentEntry:
+      type: object
+      required: [version, accepted, purposes, recorded_at]
+      properties:
+        version:
+          type: string
+        accepted:
+          type: boolean
+        purposes:
+          type: array
+          items:
+            type: string
+        language:
+          type: string
+          enum: [en, hi, mr]
+        recorded_at:
+          type: string
+          format: date-time
+
+    ConsentState:
+      type: object
+      required: [accepted, current_required_version, history]
+      properties:
+        accepted:
+          type: boolean
+        current_required_version:
+          type: string
+        accepted_version:
+          type: [string, 'null']
+        updated_at:
+          type: [string, 'null']
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConsentEntry'
+
+    ConsentRequest:
+      type: object
+      required: [accepted]
+      properties:
+        version:
+          type: string
+        accepted:
+          type: boolean
+        purposes:
+          type: array
+          items:
+            type: string
+        language:
+          type: string
+          enum: [en, hi, mr]
+
+    ConsentResponse:
+      type: object
+      required: [user_id, consent]
+      properties:
+        user_id:
+          type: string
+        consent:
+          $ref: '#/components/schemas/ConsentState'
+
+    StudentProfile:
+      type: object
+      properties:
+        full_name:
+          type: string
+        date_of_birth:
+          type: string
+        gender:
+          type: string
+        father_name:
+          type: string
+        mother_name:
+          type: string
+        email:
+          type: string
+        mobile:
+          type: string
+        category:
+          type: string
+        annual_family_income_inr:
+          type: number
+        domicile_state:
+          type: string
+        district:
+          type: string
+        course_name:
+          type: string
+        college_name:
+          type: string
+        academic_year:
+          type: string
+        education_level:
+          type: string
+        previous_exam_percentage:
+          type: number
+        bank_account_last4:
+          type: string
+        ifsc_code:
+          type: string
+        bank_name:
+          type: string
+        preferred_language:
+          type: string
+          enum: [en, hi, mr]
+
+    ProfileResponse:
+      type: object
+      required: [user_id, exists, profile, consent]
+      properties:
+        user_id:
+          type: string
+        exists:
+          type: boolean
+        profile:
+          $ref: '#/components/schemas/StudentProfile'
+        consent:
+          $ref: '#/components/schemas/ConsentState'
+        updated_at:
+          type: [string, 'null']
+
+    DeleteMeResponse:
+      type: object
+      required: [deleted, user_id, summary]
+      properties:
+        deleted:
+          type: boolean
+        user_id:
+          type: string
+        summary:
+          type: object
+          additionalProperties: true
+
+    UploadUrlRequest:
+      type: object
+      required: [docType, contentType, fileSizeBytes]
+      properties:
+        docType:
+          type: string
+          enum: [aadhaar_masked, pan, marksheet_10, marksheet_12, income_cert, caste_cert, domicile, bank_passbook, admission_fee_receipt]
+        contentType:
+          type: string
+        fileSizeBytes:
+          type: integer
+
+    UploadUrlResponse:
+      type: object
+      required: [docId, uploadUrl, expiresInSeconds]
+      properties:
+        docId:
+          type: string
+        uploadUrl:
+          type: string
+        s3Key:
+          type: string
+        expiresInSeconds:
+          type: integer
+
+    DocumentRecord:
+      type: object
+      required: [docId, docType, status, extractedFields]
+      properties:
+        docId:
+          type: string
+        docType:
+          type: string
+        status:
+          type: string
+          enum: [unconfirmed, confirmed]
+        extractedFields:
+          type: object
+          additionalProperties: true
+        updatedAt:
+          type: string
+
+    DocumentsListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentRecord'
+        nextToken:
+          type: [string, 'null']
+
+    ConfirmDocumentRequest:
+      type: object
+      required: [confirmedFields]
+      properties:
+        confirmedFields:
+          type: object
+          additionalProperties: true
+
+    MismatchFinding:
+      type: object
+      required: [id, severity, field, docA, valueA, docB, valueB, plainExplanation, fixSteps]
+      properties:
+        id:
+          type: string
+        severity:
+          type: string
+          enum: [BLOCKER, WARNING, OK]
+        field:
+          type: string
+        docA:
+          type: string
+        valueA:
+          type: string
+        docB:
+          type: string
+        valueB:
+          type: string
+        plainExplanation:
+          type: string
+        fixSteps:
+          type: array
+          items:
+            type: string
+
+    MismatchResponse:
+      type: object
+      required: [readyToApply, blockerCount, warningCount, findings]
+      properties:
+        readyToApply:
+          type: boolean
+        blockerCount:
+          type: integer
+        warningCount:
+          type: integer
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/MismatchFinding'
+
+    ClauseEvaluation:
+      type: object
+      required: [field, status, reason]
+      properties:
+        field:
+          type: string
+        status:
+          type: string
+          enum: [pass, fail, unknown]
+        reason:
+          type: string
+
+    SchemeSummary:
+      type: object
+      required: [schemeId, name, portalId, level, eligibilityStatus, clauses, verified, sourceUrls]
+      properties:
+        schemeId:
+          type: string
+        name:
+          type: string
+        portalId:
+          type: string
+        level:
+          type: string
+          enum: [central, state]
+        eligibilityStatus:
+          type: string
+          enum: [eligible, maybe, not_eligible]
+        clauses:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClauseEvaluation'
+        deadlineInfo:
+          type: string
+        officialUrl:
+          type: string
+        applyUrl:
+          type: string
+        sourceUrls:
+          type: array
+          items:
+            type: string
+        lastVerified:
+          type: [string, 'null']
+        verified:
+          type: boolean
+
+    SchemesForMeResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SchemeSummary'
+
+    SchemeDetail:
+      allOf:
+        - $ref: '#/components/schemas/SchemeSummary'
+        - type: object
+          required: [docsRequired, steps]
+          properties:
+            docsRequired:
+              type: array
+              items:
+                type: string
+            steps:
+              type: array
+              items:
+                type: string
+
+    ChecklistItem:
+      type: object
+      required: [docType, label, status]
+      properties:
+        docType:
+          type: string
+        label:
+          type: string
+        status:
+          type: string
+          enum: [Have, Missing, Mismatch]
+        fixHint:
+          type: [string, 'null']
+
+    SchemeChecklistResponse:
+      type: object
+      required: [schemeId, items]
+      properties:
+        schemeId:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChecklistItem'
+
+    PortalAdapterResponse:
+      type: object
+      required: [portalId, domains, pages]
+      properties:
+        portalId:
+          type: string
+        domains:
+          type: array
+          items:
+            type: string
+        pages:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+
+    MapFieldsRequest:
+      type: object
+      required: [portalId, fields]
+      properties:
+        portalId:
+          type: string
+        fields:
+          type: array
+          items:
+            type: object
+            required: [fieldId, label, inputType]
+            additionalProperties: false
+            properties:
+              fieldId:
+                type: string
+              label:
+                type: string
+              inputType:
+                type: string
+
+    MapFieldsResponse:
+      type: object
+      required: [mappings]
+      properties:
+        mappings:
+          type: array
+          items:
+            type: object
+            required: [fieldId, source, confidence]
+            properties:
+              fieldId:
+                type: string
+              source:
+                type: string
+              confidence:
+                type: number
+
+    LocalizedText:
+      type: object
+      required: [en, hi, mr]
+      properties:
+        en:
+          type: string
+        hi:
+          type: string
+        mr:
+          type: string
+
+    ApplicationRecord:
+      type: object
+      required: [applicationId, schemeId, schemeName, portalId, stage, updatedAt]
+      properties:
+        applicationId:
+          type: string
+        schemeId:
+          type: string
+        schemeName:
+          type: string
+        portalId:
+          type: string
+        stage:
+          type: string
+          enum: [Draft, Docs checked, Submitted, Institute verification, Approved, Rejected, Payment released]
+        rawRemark:
+          type: [string, 'null']
+        plainReason:
+          $ref: '#/components/schemas/LocalizedText'
+        fixSteps:
+          type: array
+          items:
+            type: string
+        officialUrl:
+          type: [string, 'null']
+        updatedAt:
+          type: string
+
+    ApplicationsListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApplicationRecord'
+        nextToken:
+          type: [string, 'null']
+
+    CreateApplicationRequest:
+      type: object
+      required: [schemeId, portalId]
+      properties:
+        schemeId:
+          type: string
+        portalId:
+          type: string
+        stage:
+          type: string
+
+    UpdateApplicationStatusRequest:
+      type: object
+      required: [stage]
+      properties:
+        stage:
+          type: string
+        rawRemark:
+          type: string
+        language:
+          type: string
+          enum: [en, hi, mr]
+
+    ApplicationEvent:
+      type: object
+      required: [eventId, stage, timestamp]
+      properties:
+        eventId:
+          type: string
+        stage:
+          type: string
+        note:
+          type: string
+        timestamp:
+          type: string
+
+    ApplicationEventsResponse:
+      type: object
+      required: [applicationId, events]
+      properties:
+        applicationId:
+          type: string
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApplicationEvent'
+
+    AssistantRequest:
+      type: object
+      required: [question]
+      properties:
+        question:
+          type: string
+        schemeId:
+          type: string
+        language:
+          type: string
+          enum: [en, hi, mr]
+
+    AssistantResponse:
+      type: object
+      required: [answered, answer, sources, disclaimer]
+      properties:
+        answered:
+          type: boolean
+        answer:
+          type: string
+        steps:
+          type: array
+          items:
+            type: string
+        sources:
+          type: array
+          items:
+            type: object
+            required: [title, url]
+            properties:
+              title:
+                type: string
+              url:
+                type: string
+        disclaimer:
+          type: string
+
+paths:
+  /profile:
+    get:
+      summary: Get student profile and consent state
+      operationId: getProfile
+      responses:
+        '200':
+          description: Profile and consent status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+    put:
+      summary: Update student profile
+      operationId: putProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentProfile'
+      responses:
+        '200':
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+
+  /consent:
+    post:
+      summary: Record versioned consent
+      operationId: postConsent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsentRequest'
+      responses:
+        '201':
+          description: Consent recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentResponse'
+
+  /me:
+    delete:
+      summary: Hard-delete all user data across DynamoDB and S3
+      operationId: deleteMe
+      responses:
+        '200':
+          description: User data erased
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteMeResponse'
+
+  /documents/upload-url:
+    post:
+      summary: Get presigned S3 PUT URL for document upload
+      operationId: createDocumentUploadUrl
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadUrlRequest'
+      responses:
+        '200':
+          description: Presigned upload URL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadUrlResponse'
+
+  /documents:
+    get:
+      summary: List uploaded/confirmed documents
+      operationId: listDocuments
+      responses:
+        '200':
+          description: Document list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentsListResponse'
+
+  /documents/{id}/confirm:
+    post:
+      summary: Confirm or edit extracted document fields
+      operationId: confirmDocument
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmDocumentRequest'
+      responses:
+        '200':
+          description: Document confirmed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentRecord'
+
+  /mismatch:
+    get:
+      summary: Run deterministic cross-document mismatch check
+      operationId: getMismatch
+      responses:
+        '200':
+          description: Mismatch report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MismatchResponse'
+
+  /schemes/for-me:
+    get:
+      summary: Evaluate schemes for current student
+      operationId: getSchemesForMe
+      responses:
+        '200':
+          description: Ranked schemes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SchemesForMeResponse'
+
+  /schemes/{id}:
+    get:
+      summary: Get scheme details
+      operationId: getSchemeById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Scheme details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SchemeDetail'
+
+  /schemes/{id}/checklist:
+    get:
+      summary: Get scheme document checklist with Have/Missing/Mismatch statuses
+      operationId: getSchemeChecklist
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Scheme checklist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SchemeChecklistResponse'
+
+  /portals/{portalId}/adapter:
+    get:
+      summary: Get Portal Adapter JSON
+      operationId: getPortalAdapter
+      parameters:
+        - name: portalId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Portal adapter config
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalAdapterResponse'
+
+  /map-fields:
+    post:
+      summary: Map portal field labels (never values) to vault keys
+      operationId: mapFields
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MapFieldsRequest'
+      responses:
+        '200':
+          description: Suggested field mappings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MapFieldsResponse'
+
+  /applications:
+    get:
+      summary: List tracked applications
+      operationId: listApplications
+      responses:
+        '200':
+          description: Applications list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationsListResponse'
+    post:
+      summary: Create tracked application
+      operationId: createApplication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateApplicationRequest'
+      responses:
+        '201':
+          description: Application created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationRecord'
+
+  /applications/{id}/status:
+    post:
+      summary: Update application status and explain rejection if any
+      operationId: updateApplicationStatus
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateApplicationStatusRequest'
+      responses:
+        '200':
+          description: Updated application
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationRecord'
+
+  /applications/{id}/events:
+    get:
+      summary: Get application timeline events
+      operationId: getApplicationEvents
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Timeline events
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationEventsResponse'
+
+  /assistant:
+    post:
+      summary: Query curated official troubleshooting assistant
+      operationId: queryAssistant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssistantRequest'
+      responses:
+        '200':
+          description: Grounded response with official source links
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantResponse'

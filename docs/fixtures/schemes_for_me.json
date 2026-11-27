@@ -1,0 +1,38 @@
+{
+  "items": [
+    {
+      "schemeId": "mahadbt_obc_post_matric",
+      "name": "Post-Matric Scholarship to OBC Students - MahaDBT",
+      "portalId": "mahadbt",
+      "level": "state",
+      "eligibilityStatus": "eligible",
+      "clauses": [
+        {"field": "domicile_state", "status": "pass", "reason": "Domicile state 'Maharashtra' matches scheme requirement."},
+        {"field": "category", "status": "pass", "reason": "Category 'OBC' matches scheme requirement."},
+        {"field": "annual_family_income_inr", "status": "pass", "reason": "Declared income ₹1,40,000 is within the placeholder limit."}
+      ],
+      "deadlineInfo": "Check official MahaDBT portal for active academic year window.",
+      "officialUrl": "https://mahadbt.maharashtra.gov.in/",
+      "applyUrl": "https://mahadbt.maharashtra.gov.in/Login/Login",
+      "sourceUrls": ["https://mahadbt.maharashtra.gov.in/"],
+      "lastVerified": null,
+      "verified": false
+    },
+    {
+      "schemeId": "nsp_post_matric_sc",
+      "name": "Post-Matric Scholarship for SC Students - NSP",
+      "portalId": "nsp",
+      "level": "central",
+      "eligibilityStatus": "not_eligible",
+      "clauses": [
+        {"field": "category", "status": "fail", "reason": "Category is OBC; scheme requires SC."}
+      ],
+      "deadlineInfo": "Check scholarships.gov.in for active cycle dates.",
+      "officialUrl": "https://scholarships.gov.in/",
+      "applyUrl": "https://scholarships.gov.in/ApplicationForm/",
+      "sourceUrls": ["https://scholarships.gov.in/"],
+      "lastVerified": null,
+      "verified": false
+    }
+  ]
+}

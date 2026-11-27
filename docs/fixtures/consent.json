@@ -1,0 +1,22 @@
+{
+  "user_id": "demo-student-001",
+  "consent": {
+    "accepted": true,
+    "current_required_version": "2026.1",
+    "accepted_version": "2026.1",
+    "updated_at": "2026-11-27T04:30:00Z",
+    "history": [
+      {
+        "version": "2026.1",
+        "accepted": true,
+        "purposes": [
+          "scholarship_eligibility_matching",
+          "document_extraction_and_mismatch_check",
+          "deadline_reminders_email"
+        ],
+        "language": "en",
+        "recorded_at": "2026-11-27T04:30:00Z"
+      }
+    ]
+  }
+}

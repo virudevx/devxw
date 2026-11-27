@@ -1,0 +1,6 @@
+{
+  "mappings": [
+    {"fieldId": "applicant_full_name", "source": "profile.full_name", "confidence": 0.98},
+    {"fieldId": "father_full_name", "source": "profile.father_name", "confidence": 0.95}
+  ]
+}

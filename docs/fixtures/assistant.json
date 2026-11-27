@@ -1,0 +1,16 @@
+{
+  "answered": true,
+  "answer": "If your bank account is not seeded with Aadhaar on the NPCI mapper, visit your bank branch and submit the NPCI Aadhaar Seeding DBT consent form, then re-check seeding status in MahaDBT.",
+  "steps": [
+    "Visit your bank branch with Aadhaar and passbook.",
+    "Submit the NPCI DBT Aadhaar Seeding Consent Form.",
+    "Wait 48-72 hours and re-verify on MahaDBT."
+  ],
+  "sources": [
+    {
+      "title": "MahaDBT Official Portal - Aadhaar Bank Seeding",
+      "url": "https://mahadbt.maharashtra.gov.in/"
+    }
+  ],
+  "disclaimer": "Guidance only, not official advice. Always verify on the official portal link above."
+}

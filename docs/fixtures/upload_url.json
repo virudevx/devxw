@@ -1,0 +1,6 @@
+{
+  "docId": "doc-marksheet-001",
+  "uploadUrl": "https://mock-s3.local/upload/doc-marksheet-001",
+  "s3Key": "users/demo-student-001/marksheet_12/doc-marksheet-001.jpg",
+  "expiresInSeconds": 300
+}

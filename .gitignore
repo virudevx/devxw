@@ -1,0 +1,26 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.local_state.json
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.local
+
+# AWS SAM
+.aws-sam/
+samconfig.toml.bak
+
+# OS / Editors
+.DS_Store
+Thumbs.db
